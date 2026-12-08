@@ -1,0 +1,75 @@
+name: Flathub Autorelease Action
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      open_pr:
+        description: 'Open a Flathub PR (off = preview the diff only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flathub-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.repository == 'Suwayomi/Suwayomi-VaadinUI' && (github.event_name == 'workflow_dispatch' || !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FLATHUB_REPO: flathub/online.hatsune_miku.tachidesk-vaadinui
+      MANIFEST: online.hatsune_miku.tachidesk-vaadinui.json
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Check release and prepare manifest diff
+        id: manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          git clone --depth 1 "https://github.com/$FLATHUB_REPO.git" flathub
+          python3 .github/scripts/update-flatpak.py "flathub/$MANIFEST" --expected-tag "$EXPECTED_TAG" --write
+          git -C flathub diff --check
+      - name: Open Flathub pull request
+        if: steps.manifest.outputs.tag != '' && (github.event_name == 'release' || inputs.open_pr)
+        working-directory: flathub
+        env:
+          GH_TOKEN: ${{ secrets.FLATHUB_TOKEN }}
+          TAG: ${{ steps.manifest.outputs.tag }}
+        run: |
+          : "${GH_TOKEN:?Set the FLATHUB_TOKEN Actions secret before enabling PRs}"
+          base=$(git branch --show-current)
+          branch="automation/vaadinui-$TAG"
+          title="Update to version ${TAG#v}"
+          existing=$(gh pr list --repo "$FLATHUB_REPO" --base "$base" --head "$branch" --state open --json url --jq '.[0].url // empty')
+          if [[ -n "$existing" ]]; then
+            printf 'Update PR already open: %s\n' "$existing"
+            exit 0
+          fi
+
+          git switch -c "$branch"
+          git add -- "$MANIFEST"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "$title"
+          remote=$(git ls-remote origin "refs/heads/$branch")
+          if [[ -z "$remote" ]]; then
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin "HEAD:refs/heads/$branch"
+          else
+            # Reuse a branch if a previous run pushed but failed to open the PR.
+            git fetch --depth 1 origin "refs/heads/$branch"
+            git diff --exit-code HEAD FETCH_HEAD
+          fi
+          url=$(gh pr create --repo "$FLATHUB_REPO" --base "$base" --head "$branch" \
+            --title "$title" \
+            --body "Update the JAR and Flatpak metadata URLs and SHA-256 checksums for https://github.com/Suwayomi/Suwayomi-VaadinUI/releases/tag/$TAG.")
+          gh pr view "$url" --repo "$FLATHUB_REPO" --json url,state,baseRefName,headRefName

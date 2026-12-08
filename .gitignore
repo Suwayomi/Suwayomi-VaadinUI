@@ -78,4 +78,5 @@ secrets.json
 .idea
 .antigravitycli
 .gemini
+/.hermes/
 java_pid*.hprof
