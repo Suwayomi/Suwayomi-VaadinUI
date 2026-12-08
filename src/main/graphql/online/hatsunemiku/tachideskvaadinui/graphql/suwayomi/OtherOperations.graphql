@@ -53,6 +53,7 @@ mutation GetExtensions {
     extensions {
       pkgName
       apkName
+      versionName
       isInstalled
       contentWarning
       isObsolete

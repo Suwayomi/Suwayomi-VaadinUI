@@ -55,6 +55,7 @@ class ExtensionClient(private val clientService: WebClientService) {
                     Extension().apply {
                         pkgName = node.pkgName
                         apkName = node.apkName
+                        versionName = node.versionName
                         isInstalled = node.isInstalled == true
                         contentWarning = node.contentWarning.rawValue
                         isNsfw = node.contentWarning == ContentWarning.NSFW
