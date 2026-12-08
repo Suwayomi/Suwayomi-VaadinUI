@@ -154,6 +154,12 @@
     filter: brightness(1.06);
 }
 
+.manga-hero-actions vaadin-button.btn-resume[focus-ring],
+.manga-hero-actions vaadin-button.btn-resume:focus-visible {
+    outline: 2px solid var(--obsidian-accent);
+    outline-offset: 3px;
+}
+
 .btn-glass {
     color: var(--obsidian-text) !important;
     background: rgba(var(--obsidian-accent-rgb), 0.04) !important;

@@ -146,6 +146,13 @@ vaadin-list-box.chapter-list-box vaadin-item[selected] {
     outline: none !important;
 }
 
+/* Keep keyboard focus visible on the row without changing its selected state. */
+vaadin-list-box.chapter-list-box vaadin-item[focus-ring] .chapter-list-box-item,
+vaadin-list-box.chapter-list-box vaadin-item:focus-visible .chapter-list-box-item {
+    outline: 2px solid var(--obsidian-accent);
+    outline-offset: -2px;
+}
+
 vaadin-list-box.chapter-list-box vaadin-item:hover::part(content),
 vaadin-list-box.chapter-list-box vaadin-item:active::part(content) {
     background: transparent !important;
