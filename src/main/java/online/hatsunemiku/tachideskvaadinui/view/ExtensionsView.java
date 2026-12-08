@@ -24,6 +24,7 @@ import com.vaadin.flow.data.value.ValueChangeMode;
 import com.vaadin.flow.router.Route;
 import java.util.ArrayList;
 import java.util.List;
+import online.hatsunemiku.tachideskvaadinui.component.card.ContentWarningBadge;
 import online.hatsunemiku.tachideskvaadinui.data.settings.Settings;
 import online.hatsunemiku.tachideskvaadinui.data.tachidesk.Extension;
 import online.hatsunemiku.tachideskvaadinui.services.ExtensionService;
@@ -248,6 +249,7 @@ public class ExtensionsView extends StandardLayout {
             versionLabel + "  •  " + healthLabel);
     meta.setClassName("card-meta");
     titleWrap.add(name, meta);
+    ContentWarningBadge.forExtension(extension.getContentWarning()).ifPresent(titleWrap::add);
 
     Span langBadge = new Span((extension.getLang() == null ? "--" : extension.getLang()).toUpperCase());
     langBadge.setClassName("lang-badge");

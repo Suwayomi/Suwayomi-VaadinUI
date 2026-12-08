@@ -1,0 +1,21 @@
+.content-warning-badge {
+    display: inline-block;
+    background: #371e29;
+    color: #ffd2df;
+    border: 1px solid #a05b74;
+    border-radius: 999px;
+    padding: 0.2rem 0.45rem;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.content-warning-badge-mixed {
+    background: #34291a;
+    color: #ffe0a8;
+    border-color: #977440;
+}
+
+.extension-card .content-warning-badge {
+    margin-block-start: 0.3rem;
+}
