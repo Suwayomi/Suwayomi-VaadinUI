@@ -152,19 +152,26 @@ vaadin-list-box.chapter-list-box vaadin-item:active::part(content) {
 }
 
 .chapter-list-box-item.downloading-item {
-    background: linear-gradient(to right, var(--lumo-primary-color) 0%, var(--lumo-primary-color) var(--download-progress, 0%), #172025 var(--download-progress, 0%), #172025 100%) !important;
-    transition: --download-progress 350ms ease-out !important;
+    position: relative;
+    transition: border-color 120ms ease, background 500ms ease, box-shadow 120ms ease,
+        --download-progress 350ms ease-out !important;
 }
 
-.chapter-list-box-item.downloading-item .chapter-list-box-item-title {
-    color: var(--obsidian-bg) !important;
+.chapter-list-box-item.downloading-item::after {
+    content: "";
+    position: absolute;
+    inset-inline: 0.95rem;
+    bottom: 0.25rem;
+    height: 3px;
+    border-radius: 2px;
+    background: linear-gradient(to right,
+        var(--obsidian-accent) clamp(0%, var(--download-progress), 100%),
+        rgba(var(--obsidian-accent-rgb), 0.16) 0);
+    pointer-events: none;
 }
 
-.chapter-list-box-item.downloading-item .chapter-list-box-item-subtitle {
-    color: var(--obsidian-bg) !important;
-    opacity: 0.82 !important;
-}
-
-.chapter-list-box-item.downloading-item.progress-past-date .chapter-list-box-item-date {
-    color: var(--obsidian-bg) !important;
+@media (prefers-reduced-motion: reduce) {
+    .chapter-list-box-item.downloading-item {
+        transition: none !important;
+    }
 }

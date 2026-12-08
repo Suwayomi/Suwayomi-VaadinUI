@@ -323,7 +323,6 @@ public class ChapterRenderer extends ComponentRenderer<HorizontalLayout, Chapter
       ui.access(() -> {
         container.addClassName("downloading-item");
         container.getElement().getStyle().set("--download-progress", "0%");
-        container.removeClassName("progress-past-date");
       });
     }
 
@@ -334,12 +333,6 @@ public class ChapterRenderer extends ComponentRenderer<HorizontalLayout, Chapter
             ui.access(() -> {
               int percentage = (int) (progress * 100);
               container.getElement().getStyle().set("--download-progress", percentage + "%");
-
-              if (percentage >= 75) {
-                container.addClassName("progress-past-date");
-              } else {
-                container.removeClassName("progress-past-date");
-              }
             });
           }
         },
@@ -348,7 +341,6 @@ public class ChapterRenderer extends ComponentRenderer<HorizontalLayout, Chapter
             ui.access(
                 () -> {
                   container.removeClassName("downloading-item");
-                  container.removeClassName("progress-past-date");
                   container.getElement().getStyle().remove("--download-progress");
 
                   Chapter chapterCopy = chapter.withDownloaded(true);
