@@ -20,12 +20,13 @@
   outline: none !important;
 }
 
-:host([focus-ring]),
-:host([focused]),
-:host(:focus),
-:host(:focus-visible) {
+:host([focused]) {
   box-shadow: none !important;
-  outline: none !important;
+}
+
+:host(:focus-visible) {
+  outline: 2px solid var(--obsidian-accent) !important;
+  outline-offset: -2px;
 }
 
 :host(:hover) {
