@@ -15,6 +15,7 @@ import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
+import com.vaadin.flow.signals.local.ValueSignal;
 import com.vaadin.flow.router.RouteParam;
 import com.vaadin.flow.router.RouteParameters;
 import java.text.SimpleDateFormat;
@@ -104,7 +105,9 @@ public class ChapterRenderer extends ComponentRenderer<HorizontalLayout, Chapter
       readStatusBtn = getUnreadButton(chapter, mangaService, actions);
     }
 
-    Button downloadBtn = getDownloadBtn(chapter, mangaService, actions, container);
+    ValueSignal<String> downloadProgress = new ValueSignal<>("");
+    container.getElement().getStyle().bind("--download-progress", downloadProgress);
+    Button downloadBtn = getDownloadBtn(chapter, mangaService, actions, container, downloadProgress);
 
     actions.add(readStatusBtn, downloadBtn);
     rightSide.add(dateDiv, actions);
@@ -259,96 +262,76 @@ public class ChapterRenderer extends ComponentRenderer<HorizontalLayout, Chapter
 
   @NotNull
   private static Button getDownloadBtn(
-      Chapter chapter, MangaService mangaService, Div actions, HorizontalLayout container) {
+      Chapter chapter, MangaService mangaService, Div actions, HorizontalLayout container,
+      ValueSignal<String> progress) {
     if (chapter.isDownloaded()) {
       Button deleteBtn = new Button(VaadinIcon.TRASH.create());
       deleteBtn.getElement().addEventListener("click", e -> {}).addEventData("event.stopPropagation()");
       deleteBtn.addClickListener(
           e -> {
-            var success = mangaService.deleteSingleChapter(chapter.getId());
-            if (success) {
-              Chapter chapterCopy = chapter.withDownloaded(false);
+            if (mangaService.deleteSingleChapter(chapter.getId())) {
               actions.replace(deleteBtn,
-                  getDownloadBtn(chapterCopy, mangaService, actions, container));
+                  getDownloadBtn(chapter.withDownloaded(false), mangaService, actions, container, progress));
             }
           });
       return deleteBtn;
-    } else {
-      Button downloadBtn = new Button(VaadinIcon.DOWNLOAD.create());
-      downloadBtn.getElement().addEventListener("click", e -> {}).addEventData("event.stopPropagation()");
-      downloadBtn.addClickListener(
-          e -> {
-            var success = mangaService.downloadSingleChapter(chapter.getId());
-            if (success) {
-              downloadBtn.setEnabled(false);
-              downloadBtn.addClassName("downloading");
-              UI ui = UI.getCurrent();
-              trackChapterDownload(chapter, mangaService, actions, ui, downloadBtn, container);
-            }
-          });
-
-      UI ui = UI.getCurrent();
-      ComponentUtil.addListener(
-          ui,
-          DownloadAllChapterEvent.class,
-          e -> {
-            downloadBtn.setEnabled(false);
-            downloadBtn.addClassName("downloading");
-            trackChapterDownload(chapter, mangaService, actions, ui, downloadBtn, container);
-          });
-
-      ComponentUtil.addListener(
-          ui,
-          ChapterDownloadSyncEvent.class,
-          e -> {
-            if (e.getChapterIds().contains(chapter.getId())) {
-              downloadBtn.setEnabled(false);
-              downloadBtn.addClassName("downloading");
-              trackChapterDownload(chapter, mangaService, actions, ui, downloadBtn, container);
-            }
-          });
-
-      return downloadBtn;
     }
+
+    Button downloadBtn = new Button(VaadinIcon.DOWNLOAD.create());
+    downloadBtn.getElement().addEventListener("click", e -> {}).addEventData("event.stopPropagation()");
+    downloadBtn.addClickListener(e -> {
+      if (mangaService.downloadSingleChapter(chapter.getId())) {
+        trackChapterDownload(chapter, mangaService, actions, downloadBtn, container, progress);
+      }
+    });
+    downloadBtn.addAttachListener(attach -> {
+      UI ui = attach.getUI();
+      var downloadAll = ComponentUtil.addListener(ui, DownloadAllChapterEvent.class,
+          e -> trackChapterDownload(chapter, mangaService, actions, downloadBtn, container, progress));
+      var sync = ComponentUtil.addListener(ui, ChapterDownloadSyncEvent.class, e -> {
+        if (e.getChapterIds().contains(chapter.getId())) {
+          trackChapterDownload(chapter, mangaService, actions, downloadBtn, container, progress);
+        }
+      });
+      downloadBtn.addDetachListener(detach -> {
+        detach.unregisterListener();
+        downloadAll.remove();
+        sync.remove();
+      });
+    });
+    return downloadBtn;
   }
 
   private static void trackChapterDownload(
-      Chapter chapter,
-      MangaService mangaService,
-      Div actions,
-      UI ui,
-      Button downloadBtn,
-      HorizontalLayout container) {
-    if (ui.isAttached()) {
-      ui.access(() -> {
-        container.addClassName("downloading-item");
-        container.getElement().getStyle().set("--download-progress", "0%");
-      });
+      Chapter chapter, MangaService mangaService, Div actions, Button downloadBtn,
+      HorizontalLayout container, ValueSignal<String> progress) {
+    UI ui = downloadBtn.getUI().orElse(null);
+    if (ui == null || downloadBtn.hasClassName("downloading")) {
+      return;
     }
 
-    mangaService.addDownloadTrackListener(
-        chapter.getId(),
-        progress -> {
-          if (ui.isAttached()) {
-            ui.access(() -> {
-              int percentage = (int) (progress * 100);
-              container.getElement().getStyle().set("--download-progress", percentage + "%");
-            });
-          }
-        },
-        () -> {
-          if (ui.isAttached()) {
-            ui.access(
-                () -> {
-                  container.removeClassName("downloading-item");
-                  container.getElement().getStyle().remove("--download-progress");
+    downloadBtn.setEnabled(false);
+    downloadBtn.addClassName("downloading");
+    progress.set("0%");
+    container.addClassName("downloading-item");
 
-                  Chapter chapterCopy = chapter.withDownloaded(true);
-                  Button deleteBtn = getDownloadBtn(chapterCopy, mangaService, actions, container);
-                  actions.replace(downloadBtn, deleteBtn);
-                });
+    var subscription = mangaService.addDownloadTrackListener(
+        chapter.getId(),
+        value -> progress.set((int) (value * 100) + "%"),
+        ui.accessLater(() -> {
+          if (downloadBtn.isAttached() && downloadBtn.hasClassName("downloading")) {
+            actions.replace(downloadBtn,
+                getDownloadBtn(chapter.withDownloaded(true), mangaService, actions, container, progress));
           }
-        });
+        }, null));
+    downloadBtn.addDetachListener(detach -> {
+      detach.unregisterListener();
+      subscription.dispose();
+      container.removeClassName("downloading-item");
+      progress.set("");
+      downloadBtn.removeClassName("downloading");
+      downloadBtn.setEnabled(true);
+    });
   }
 
   /**

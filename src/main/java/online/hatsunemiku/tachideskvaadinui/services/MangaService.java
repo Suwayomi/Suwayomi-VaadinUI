@@ -347,7 +347,7 @@ public class MangaService {
    * @param progressCallback The callback to run when progress updates occur
    * @param completionCallback The callback to run when the chapter is downloaded
    */
-  public void addDownloadTrackListener(
+  public Disposable addDownloadTrackListener(
       int chapterId,
       java.util.function.Consumer<Float> progressCallback,
       Runnable completionCallback) {
@@ -358,18 +358,19 @@ public class MangaService {
             events ->
                 events.forEach(
                     event -> {
-                      if (event.chapter().id() != chapterId) {
+                      if (cancellation.isDisposed() || event.chapter().id() != chapterId) {
                         return;
                       }
 
                       progressCallback.accept(event.progress());
 
                       if (event.progress() >= 1.0f) {
-                        completionCallback.run();
                         cancellation.dispose();
+                        completionCallback.run();
                       }
                     }));
 
     cancellation.add(subscription);
+    return cancellation;
   }
 }
