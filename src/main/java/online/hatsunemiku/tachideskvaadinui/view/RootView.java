@@ -22,11 +22,13 @@ import com.vaadin.flow.component.tabs.TabSheetVariant;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import com.vaadin.flow.router.BeforeEnterObserver;
 import com.vaadin.flow.router.Route;
+import com.vaadin.flow.signals.local.ValueSignal;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 import online.hatsunemiku.tachideskvaadinui.component.card.DraggableMangaCard;
 import online.hatsunemiku.tachideskvaadinui.component.card.MangaCard;
 import online.hatsunemiku.tachideskvaadinui.component.dialog.category.CategoryDialog;
@@ -239,50 +241,56 @@ public class RootView extends StandardLayout implements BeforeEnterObserver {
           dialog.open();
         });
 
-    Button refreshButton = new Button("Refresh", VaadinIcon.REFRESH.create());
+    Button refreshButton = new Button(VaadinIcon.REFRESH.create());
     refreshButton.addClassName("refresh-library-button");
-    refreshButton.addClickListener(
-        e -> {
-          UI ui = getUI().orElse(UI.getCurrent());
-
-          updateExecutor.submit(
-              () -> {
-                ui.access(() -> e.getSource().setEnabled(false));
-
-                boolean success;
-                try {
-                  success = this.libUpdateService.fetchUpdate(ui);
-                } catch (IllegalStateException ex) {
-
-                  ui.access(() -> e.getSource().setEnabled(true));
-
-                  var notification =
-                      new Notification(
-                          "No Manga in Library", 5000, Notification.Position.BOTTOM_START);
-                  notification.addThemeVariants(NotificationVariant.LUMO_ERROR);
-                  ui.access(notification::open);
-
-                  return;
-                }
-                Notification notification;
-                if (!success) {
-                  notification = new Notification("Failed to fetch update", 3000);
-                  notification.addThemeVariants(NotificationVariant.LUMO_ERROR);
-                } else {
-                  notification = new Notification("Updated library", 3000);
-                  notification.addThemeVariants(NotificationVariant.LUMO_SUCCESS);
-                }
-
-                ui.access(notification::open);
-                ui.access(() -> e.getSource().setEnabled(true));
-              });
+    var refreshing = new ValueSignal<>(false);
+    refreshButton.bindEnabled(refreshing.map(busy -> !busy));
+    refreshButton.bindText(refreshing.map(busy -> busy ? "Refreshing…" : "Refresh"));
+    refreshButton.addClickListener(e -> {
+      if (!refreshing.replace(false, true)) {
+        return;
+      }
+      UI ui = e.getSource().getUI().orElseThrow();
+      var showResult = ui.accessLater((Notification notification) -> {
+        if (refreshButton.isAttached()) {
+          notification.open();
+        }
+      }, null);
+      try {
+        updateExecutor.execute(() -> {
+          try {
+            boolean success = libUpdateService.fetchUpdate(ui);
+            showResult.accept(refreshNotification(success));
+          } catch (IllegalStateException ex) {
+            var notification = new Notification(
+                "No Manga in Library", 5000, Notification.Position.BOTTOM_START);
+            notification.addThemeVariants(NotificationVariant.LUMO_ERROR);
+            showResult.accept(notification);
+          } catch (RuntimeException ex) {
+            showResult.accept(refreshNotification(false));
+          } finally {
+            refreshing.set(false);
+          }
         });
+      } catch (RejectedExecutionException ex) {
+        refreshing.set(false);
+        refreshNotification(false).open();
+      }
+    });
 
     Button aniListImportBtn = getALImportBtn();
     Button malImportBtn = getMalImportBtn();
 
     buttons.add(aniListImportBtn, malImportBtn, refreshButton, createButton);
     return buttons;
+  }
+
+  private static Notification refreshNotification(boolean success) {
+    var notification = new Notification(
+        success ? "Updated library" : "Failed to fetch update", 3000);
+    notification.addThemeVariants(
+        success ? NotificationVariant.LUMO_SUCCESS : NotificationVariant.LUMO_ERROR);
+    return notification;
   }
 
   @NotNull
