@@ -13,6 +13,8 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dependency.CssImport;
+import com.vaadin.flow.component.fullscreen.Fullscreen;
+import com.vaadin.flow.component.fullscreen.FullscreenState;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -300,28 +302,21 @@ public class MangaReader extends Div {
       settingsBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
       settingsBtn.setTooltipText("Reader Settings");
       
-      Button fullscreenBtn = new Button(VaadinIcon.EXPAND_SQUARE.create());
-      fullscreenBtn.addClickListener(e -> {
-          UI.getCurrent().getPage().executeJs("if (!document.fullscreenElement) { document.documentElement.requestFullscreen(); } else { if (document.exitFullscreen) { document.exitFullscreen(); } }");
-      });
-      fullscreenBtn.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
-      fullscreenBtn.setTooltipText("Toggle Fullscreen");
-      fullscreenBtn.getElement().executeJs(
-          "const btn = $0; " +
-          "const icon = btn.querySelector('vaadin-icon'); " +
-          "const update = () => { " +
-          "  if (document.fullscreenElement) { " +
-          "    icon.setAttribute('icon', 'vaadin:compress-square'); " +
-          "    btn.setAttribute('title', 'Exit Fullscreen'); " +
-          "  } else { " +
-          "    icon.setAttribute('icon', 'vaadin:expand-square'); " +
-          "    btn.setAttribute('title', 'Toggle Fullscreen'); " +
-          "  } " +
-          "}; " +
-          "document.addEventListener('fullscreenchange', update); " +
-          "update();", fullscreenBtn.getElement());
-      
-      actionGroup.add(settingsBtn, fullscreenBtn);
+      Button enterFullscreen = new Button(VaadinIcon.EXPAND_SQUARE.create());
+      enterFullscreen.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+      enterFullscreen.setTooltipText("Enter Fullscreen");
+      enterFullscreen.getElement().setAttribute("aria-label", "Enter Fullscreen");
+      Fullscreen.onClick(enterFullscreen).enter();
+
+      Button exitFullscreen = new Button(VaadinIcon.COMPRESS_SQUARE.create(), e -> Fullscreen.exit());
+      exitFullscreen.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+      exitFullscreen.setTooltipText("Exit Fullscreen");
+      exitFullscreen.getElement().setAttribute("aria-label", "Exit Fullscreen");
+
+      var fullscreenState = Fullscreen.stateSignal();
+      enterFullscreen.bindVisible(fullscreenState.map(state -> state == FullscreenState.NOT_FULLSCREEN));
+      exitFullscreen.bindVisible(fullscreenState.map(state -> state == FullscreenState.FULLSCREEN));
+      actionGroup.add(settingsBtn, enterFullscreen, exitFullscreen);
 
       add(mangaInfo, navGroup, pageControls, actionGroup);
 
