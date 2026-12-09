@@ -28,6 +28,14 @@
     background-color: #3f4348 !important;
 }
 
+/* Vaadin clones the selected item into the closed field without [selected]. */
+:host-context(vaadin-select-value-button),
+:host-context(vaadin-select-value-button):host(:hover:not([selected])),
+:host-context(vaadin-select-value-button):host([active]:not([selected])) {
+    background: transparent !important;
+    color: inherit !important;
+}
+
 [part="checkmark"]::before {
     color: currentColor;
 }
